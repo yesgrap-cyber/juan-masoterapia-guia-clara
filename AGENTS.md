@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Responsible-AI rules live as pure functions in `src/lib/reglas.ts`; the fixed step order lives in `src/lib/pipeline.ts`, which takes the model call as a parameter. Why: rules must be testable without the model and never depend on the prompt.
+- The model is only called from `src/lib/chat.server.ts`, and only with already-masked text. Why: private data must never leave the server unmasked.
+- The `chat` server function (`src/lib/chat.functions.ts`) is the single entry point for both the chat and `/pruebas`. Why: the tests page must prove the real path.
+- Knowledge base content lives only in `src/lib/base-conocimiento.ts`; prices shown are verified against it in code. Why: the model must not be the source of truth for prices.
+- No persistence or logging of user messages anywhere. Why: project requirement.
+- Every rule change gets a case in `src/test/reglas.test.ts` and, when visible to users, in `src/lib/pruebas.ts`.
