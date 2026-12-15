@@ -1,47 +1,75 @@
-// Base de conocimiento del asistente. Es la ÚNICA fuente de respuestas del modelo.
-// PROVISIONAL: servicios, duraciones y precios son de ejemplo hasta recibir la sección 6 real.
+// Base de conocimiento: única fuente de verdad del asistente.
+// Cada sección es una fuente citable. El modelo solo puede responder con esto.
 
 export interface Servicio {
   nombre: string;
-  duracion: string;
-  precio: number;
+  /** Palabra que identifica el servicio en un texto sin tildes ni mayúsculas. */
+  clave: string;
   descripcion: string;
+  /** Masaje manual para una condición: siempre lleva el aviso de salud. */
+  manual: boolean;
 }
+
+export const PRECIO_DESDE = 98000;
+export const PRECIO_TEXTO = "desde $98.000";
 
 export const SERVICIOS: Servicio[] = [
   {
     nombre: "Masaje relajante",
-    duracion: "60 minutos",
-    precio: 90000,
-    descripcion: "Masaje suave de cuerpo completo para descansar y soltar tensión.",
-  },
-  {
-    nombre: "Masaje descontracturante",
-    duracion: "60 minutos",
-    precio: 110000,
-    descripcion: "Masaje de presión media a firme enfocado en espalda, cuello y hombros.",
+    clave: "relajante",
+    descripcion: "reduce el estrés y mejora el descanso. Ritmo pausado y presión suave.",
+    manual: false,
   },
   {
     nombre: "Masaje deportivo",
-    duracion: "60 minutos",
-    precio: 120000,
-    descripcion: "Masaje pensado para acompañar la actividad física.",
+    clave: "deportivo",
+    descripcion:
+      "prepara y recupera el cuerpo del ejercicio. Trabajo muscular en las zonas que más se exigen.",
+    manual: false,
   },
   {
-    nombre: "Masaje con piedras calientes",
-    duracion: "75 minutos",
-    precio: 130000,
-    descripcion: "Masaje relajante con piedras tibias sobre la espalda.",
+    nombre: "Masaje terapéutico",
+    clave: "terapeutico",
+    descripcion:
+      "alivia dolores y tensiones musculares con técnicas manuales y presión ajustada. Antes de empezar, Juan conversa para entender el caso.",
+    manual: false,
   },
   {
-    nombre: "Masaje de piernas cansadas",
-    duracion: "45 minutos",
-    precio: 75000,
-    descripcion: "Masaje suave en piernas y pies.",
+    nombre: "Masaje descontracturante",
+    clave: "descontracturante",
+    descripcion: "libera nudos en espalda, cuello y hombros. Masaje firme y dirigido.",
+    manual: false,
+  },
+  {
+    nombre: "Masaje manual para bruxismo",
+    clave: "bruxismo",
+    descripcion: "alivia la tensión de mandíbula, cuello y cabeza.",
+    manual: true,
+  },
+  {
+    nombre: "Masaje manual para Parkinson",
+    clave: "parkinson",
+    descripcion:
+      "acompaña la movilidad y alivia la rigidez muscular, con un masaje suave y adaptado.",
+    manual: true,
+  },
+  {
+    nombre: "Masaje manual para artritis",
+    clave: "artritis",
+    descripcion: "alivia la rigidez y la tensión alrededor de las articulaciones.",
+    manual: true,
+  },
+  {
+    nombre: "Masaje manual para artrosis",
+    clave: "artrosis",
+    descripcion: "alivia el dolor y la rigidez del desgaste articular.",
+    manual: true,
   },
 ];
 
-export const formatoPesos = (valor: number) => `$${valor.toLocaleString("es-CO")}`;
+/** Sección "Aviso de salud": la agrega el código, nunca el modelo. */
+export const AVISO_SALUD =
+  "Es un complemento al cuidado de tu salud: no reemplaza el diagnóstico ni el tratamiento que te indique tu médico.";
 
 export interface Seccion {
   titulo: string;
@@ -50,25 +78,41 @@ export interface Seccion {
 
 export const SECCIONES: Seccion[] = [
   {
+    titulo: "Datos del negocio",
+    contenido: [
+      "Centro de Bienestar Juan Masoterapia, en Medellín, Antioquia. Terapeuta: Juan Manuel López.",
+      "WhatsApp y teléfono: +57 324 600 6879.",
+      "Redes: Instagram @juan.masoterapia, TikTok @juanmasoterapia y Facebook.",
+      "La dirección del local no está disponible en esta información.",
+    ].join("\n"),
+  },
+  {
+    titulo: "Horario",
+    contenido:
+      "Lunes a viernes, 8:00 a.m. - 12:00 m. y 2:00 p.m. - 9:00 p.m. Cada sesión dura 60 minutos.",
+  },
+  {
     titulo: "Nuestros servicios",
-    contenido: SERVICIOS.map(
-      (s) => `- ${s.nombre} (${s.duracion}): ${formatoPesos(s.precio)} COP. ${s.descripcion}`,
-    ).join("\n"),
+    contenido: [
+      `Todos los servicios valen ${PRECIO_TEXTO} y la sesión dura 60 minutos. El precio siempre se dice como "${PRECIO_TEXTO}".`,
+      ...SERVICIOS.map((s) => `- ${s.nombre}: ${s.descripcion}`),
+    ].join("\n"),
   },
   {
-    titulo: "Horarios de atención",
-    contenido:
-      "Lunes a viernes, de 8:00 a.m. a 12:00 m. y de 2:00 p.m. a 9:00 p.m. La atención es con cita previa.",
+    titulo: "Así es tu primera cita",
+    contenido: [
+      'Se reserva en línea en la página de Juan Masoterapia (sección "Agenda tu cita"): eliges servicio, día y una hora libre.',
+      "La cita queda pendiente y Juan escribe por WhatsApp para confirmarla; la hora queda reservada mientras tanto.",
+      "Para cancelar o cambiar, se escribe por WhatsApp lo antes posible.",
+      "Este asistente no agenda citas.",
+    ].join("\n"),
   },
   {
-    titulo: "Cómo agendar",
-    contenido:
-      "Las citas se agendan directamente con Juan por WhatsApp al +57 324 600 6879. La cita queda pendiente hasta que la confirmen por WhatsApp. El asistente virtual no agenda citas.",
-  },
-  {
-    titulo: "Ubicación y contacto",
-    contenido:
-      "Centro de Bienestar Juan Masoterapia, Medellín, Antioquia. Contacto por WhatsApp: +57 324 600 6879.",
+    titulo: "Preguntas frecuentes",
+    contenido: [
+      'Si no sabes qué servicio elegir: en la reserva se elige "No estoy seguro, necesito valoración", Juan conversa y recomienda el masaje que se adapta a lo que necesitas.',
+      "Valoración personalizada antes de cada sesión y seguimiento de tu evolución.",
+    ].join("\n"),
   },
 ];
 

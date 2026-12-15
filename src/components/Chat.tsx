@@ -4,7 +4,12 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import logo from "@/assets/logo-juan-blanco.png.asset.json";
 import { chat } from "@/lib/chat.functions";
 import type { ChatResultado } from "@/lib/pipeline";
-import { MAX_CARACTERES, REGLAS } from "@/lib/reglas";
+import {
+  ETIQUETA_DATOS_OCULTADOS,
+  MAX_CARACTERES,
+  MENSAJE_SIN_INFORMACION,
+  REGLAS,
+} from "@/lib/reglas";
 
 const SUGERIDAS = ["¿Cuánto vale el masaje relajante?", "Me duele la espalda, ¿qué masaje me sirve?"];
 
@@ -58,12 +63,12 @@ export function Chat() {
           width={816}
           height={169}
           fetchPriority="high"
-          className="h-8 w-auto"
+          className="h-auto max-h-8 w-auto min-w-0 shrink object-contain object-left"
         />
         <button
           type="button"
           onClick={hablar}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-card px-4 text-xs font-bold text-primary hover:bg-background-alt focus-visible:outline-card"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-card px-3 text-xs font-bold whitespace-nowrap text-primary hover:bg-background-alt focus-visible:outline-card"
         >
           Hablar con una persona
         </button>
@@ -122,9 +127,9 @@ export function Chat() {
 
             {!cargando && resultado?.estado === "sin_informacion" && (
               <Alerta>
-                <p>No tengo esa información. Prefiero no inventarla. Juan te la puede confirmar.</p>
-                <Enviado resultado={resultado} />
-                <div className="mt-3 flex flex-wrap gap-2">
+                <p>{MENSAJE_SIN_INFORMACION}</p>
+                <Explicacion resultado={resultado} fuente="ninguna (no está en la información de Juan)" />
+                <div className="mt-1 flex flex-wrap gap-2">
                   <button type="button" onClick={hablar} className="btn-pill btn-primary">
                     Hablar con Juan
                   </button>
@@ -161,7 +166,10 @@ export function Chat() {
         datos de salud privados.
       </p>
 
-      <form onSubmit={alEnviar} className="flex items-center gap-2 border-t border-border bg-card p-3">
+      <form
+        onSubmit={alEnviar}
+        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 border-t border-border bg-card px-3 pt-3 pb-2"
+      >
         <label htmlFor="pregunta" className="sr-only">
           Escribe tu pregunta (máximo {MAX_CARACTERES} caracteres)
         </label>
@@ -174,7 +182,7 @@ export function Chat() {
           disabled={cargando}
           autoComplete="off"
           placeholder="Escribe tu pregunta…"
-          className="min-h-11 min-w-0 flex-1 rounded-full border border-input bg-background px-4 placeholder:text-muted-foreground disabled:opacity-60"
+          className="min-h-11 min-w-0 rounded-full border border-input bg-background px-4 placeholder:text-muted-foreground disabled:opacity-60"
         />
         <button
           type="submit"
@@ -183,6 +191,9 @@ export function Chat() {
         >
           Enviar
         </button>
+        <p className="col-span-2 text-center text-xs text-muted-foreground">
+          No guardamos tu conversación.
+        </p>
       </form>
     </section>
   );
@@ -207,28 +218,43 @@ function Alerta({ children }: { children: ReactNode }) {
   );
 }
 
-function Enviado({ resultado }: { resultado: ChatResultado }) {
+/** Fuente, etiquetas de regla y "Ver qué se envió al modelo": van en todo mensaje del asistente. */
+function Explicacion({ resultado, fuente }: { resultado: ChatResultado; fuente: string }) {
   return (
-    <details className="mt-3 text-xs">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-2">
-        Ver qué se envió al modelo
-      </summary>
-      {resultado.enviado_al_modelo === null ? (
-        <p className="rounded-lg bg-background-alt p-2">No se envió nada al modelo</p>
-      ) : (
-        <>
-          <pre className="whitespace-pre-wrap break-words rounded-lg bg-background-alt p-2 font-sans">
-            {resultado.enviado_al_modelo}
-          </pre>
-          <p className="mt-1 opacity-80">
-            {resultado.datos_ocultos.length > 0
-              ? `Datos ocultados antes de enviar: ${resultado.datos_ocultos.join(", ")}.`
-              : "No se detectaron datos privados para ocultar."}{" "}
-            Junto a este texto solo viajan las instrucciones fijas y la base de conocimiento.
+    <>
+      <p className="mt-2 text-xs opacity-90">
+        <span className="font-bold">Fuente:</span> {fuente}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <span className="tag">Respuesta generada por IA</span>
+        <span className="tag">{REGLAS[resultado.regla]}</span>
+        {resultado.datos_ocultos.length > 0 && (
+          <span className="tag">{ETIQUETA_DATOS_OCULTADOS}</span>
+        )}
+      </div>
+      <details className="mt-1 text-xs">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-2">
+          Ver qué se envió al modelo
+        </summary>
+        {resultado.enviado_al_modelo === null ? (
+          <p className="rounded-lg bg-background-alt p-2 text-foreground">
+            No se envió nada al modelo.
           </p>
-        </>
-      )}
-    </details>
+        ) : (
+          <>
+            <pre className="rounded-lg bg-background-alt p-2 font-sans break-words whitespace-pre-wrap text-foreground">
+              {resultado.enviado_al_modelo}
+            </pre>
+            <p className="mt-1 opacity-80">
+              {resultado.datos_ocultos.length > 0
+                ? `Se ocultó antes de enviar: ${resultado.datos_ocultos.join(", ")}.`
+                : "No se detectaron datos privados para ocultar."}{" "}
+              Junto a este texto solo viajan las instrucciones fijas y la base de conocimiento.
+            </p>
+          </>
+        )}
+      </details>
+    </>
   );
 }
 
@@ -241,21 +267,25 @@ function Respuesta({
   onOtra: () => void;
   onAgendar: () => void;
 }) {
+  // Tema de salud: texto fijo en alerta y derivación a una persona.
+  if (resultado.derivar_a_persona) {
+    return (
+      <Alerta>
+        <p>{resultado.respuesta}</p>
+        <Explicacion resultado={resultado} fuente={resultado.fuente} />
+        <div className="mt-1 flex flex-wrap gap-2">
+          <button type="button" onClick={onAgendar} className="btn-pill btn-primary">
+            Hablar con Juan
+          </button>
+        </div>
+      </Alerta>
+    );
+  }
   return (
     <>
       <Burbuja>
-        <p>{resultado.respuesta}</p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          <span className="font-bold text-foreground">Fuente:</span> {resultado.fuente}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <span className="tag">
-            {resultado.generada_por_ia ? "Respuesta generada por IA" : "Respuesta fija, sin modelo"}
-          </span>
-          <span className="tag">Regla: {REGLAS[resultado.regla]}</span>
-          {resultado.datos_ocultos.length > 0 && <span className="tag">Datos privados ocultos</span>}
-        </div>
-        <Enviado resultado={resultado} />
+        <p className="whitespace-pre-line">{resultado.respuesta}</p>
+        <Explicacion resultado={resultado} fuente={resultado.fuente} />
       </Burbuja>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onOtra} className="btn-pill btn-secondary">

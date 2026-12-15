@@ -1,16 +1,25 @@
 // Orden fijo de la lógica del chat. No importa el SDK del modelo: recibe la
 // llamada al modelo como parámetro, así el orden se puede probar sin gastar IA.
 import { z } from "zod";
+import { AVISO_SALUD } from "./base-conocimiento";
 import {
-  FUENTE_RESPUESTA_FIJA,
+  FUENTE_ALTO_IMPACTO,
+  FUENTE_DIVULGACION,
   MAX_CARACTERES,
+  NOTA_DATOS_PERSONALES,
   RESPUESTA_ALTO_IMPACTO,
+  RESPUESTA_DIVULGACION,
+  contieneDireccion,
   detectarAltoImpacto,
   extraerDatos,
   filtroSalida,
   fuenteValida,
+  mencionaMasajeManual,
   ocultarDatosPrivados,
+  precioSiempreDesde,
   preciosVerificados,
+  preguntaPorIdentidad,
+  quitarAvisoSalud,
   type DatosExtraidos,
   type ReglaId,
 } from "./reglas";
@@ -26,7 +35,7 @@ export interface ChatResultado {
   enviado_al_modelo: string | null;
   derivar_a_persona: boolean;
   datos: DatosExtraidos;
-  generada_por_ia: boolean;
+  /** Tipos de dato privado que se ocultaron antes de enviar. */
   datos_ocultos: string[];
 }
 
@@ -47,18 +56,15 @@ function base(regla: ReglaId, estado: EstadoChat): ChatResultado {
     enviado_al_modelo: null,
     derivar_a_persona: true,
     datos: SIN_DATOS,
-    generada_por_ia: false,
     datos_ocultos: [],
   };
 }
 
-function respuestaFija(regla: ReglaId): ChatResultado {
-  return {
-    ...base(regla, "respuesta"),
-    respuesta: RESPUESTA_ALTO_IMPACTO,
-    fuente: FUENTE_RESPUESTA_FIJA,
-  };
-}
+const respuestaSalud = (regla: ReglaId): ChatResultado => ({
+  ...base(regla, "respuesta"),
+  respuesta: RESPUESTA_ALTO_IMPACTO,
+  fuente: FUENTE_ALTO_IMPACTO,
+});
 
 export async function ejecutarPipeline(
   mensaje: string,
@@ -70,7 +76,17 @@ export async function ejecutarPipeline(
   }
 
   // 2. Alto impacto: decide el código, sobre el texto original, sin llamar al modelo
-  if (detectarAltoImpacto(mensaje)) return respuestaFija("alto_impacto");
+  if (detectarAltoImpacto(mensaje)) return respuestaSalud("alto_impacto");
+
+  // 2b. Divulgación: "¿eres una persona?" también la responde el código
+  if (preguntaPorIdentidad(mensaje)) {
+    return {
+      ...base("divulgacion", "respuesta"),
+      respuesta: RESPUESTA_DIVULGACION,
+      fuente: FUENTE_DIVULGACION,
+      derivar_a_persona: false,
+    };
+  }
 
   // 3. Ocultar datos privados
   const { texto: oculto, tipos } = ocultarDatosPrivados(mensaje.trim());
@@ -80,36 +96,42 @@ export async function ejecutarPipeline(
   let salida: z.infer<typeof salidaModelo>;
   try {
     const crudo = await llamarModelo(oculto);
-    const inicio = crudo.indexOf("{");
-    const fin = crudo.lastIndexOf("}");
-    salida = salidaModelo.parse(JSON.parse(crudo.slice(inicio, fin + 1)));
+    salida = salidaModelo.parse(
+      JSON.parse(crudo.slice(crudo.indexOf("{"), crudo.lastIndexOf("}") + 1)),
+    );
   } catch {
     return { ...base("fallo", "fallo"), ...enviado };
   }
 
-  // 5. Filtro de salida
-  if (filtroSalida(salida.respuesta)) return { ...respuestaFija("filtro_salida"), ...enviado };
+  // 5. Filtro de salida (el aviso de salud lo pone el código más abajo, no el modelo)
+  const delModelo = quitarAvisoSalud(salida.respuesta);
+  if (filtroSalida(delModelo)) return { ...respuestaSalud("filtro_salida"), ...enviado };
 
   // 6. Sin información o sin fuente válida: no se deja pasar
   const fuente = fuenteValida(salida.fuente);
   if (
     salida.sin_informacion ||
     !fuente ||
-    salida.respuesta.trim().length === 0 ||
-    !preciosVerificados(salida.respuesta)
+    delModelo.length === 0 ||
+    !preciosVerificados(delModelo) ||
+    contieneDireccion(delModelo)
   ) {
     return { ...base("sin_informacion", "sin_informacion"), ...enviado };
   }
 
-  // 7. Respuesta con datos extraídos por código
+  // 7. Respuesta: precio, servicio y avisos los pone el código
+  const partes = [precioSiempreDesde(delModelo)];
+  const datos = extraerDatos(partes[0] ?? "");
+  if (mencionaMasajeManual(`${mensaje} ${delModelo}`)) partes.push(AVISO_SALUD);
+  if (tipos.length > 0) partes.push(NOTA_DATOS_PERSONALES);
+
   return {
     estado: "respuesta",
-    respuesta: salida.respuesta.trim(),
+    respuesta: partes.join("\n\n"),
     fuente,
     regla: "solo_base",
     ...enviado,
     derivar_a_persona: false,
-    datos: extraerDatos(salida.respuesta),
-    generada_por_ia: true,
+    datos,
   };
 }
