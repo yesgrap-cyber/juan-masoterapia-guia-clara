@@ -36,6 +36,18 @@ export const PALABRAS_SALUD = [
   "varices",
   "tratamiento",
   "curar",
+  "ciatic",
+  "nervio",
+  "contractura",
+  "esguince",
+  "torcedura",
+  "calambre",
+  "molestia",
+  "tendinitis",
+  "lumbago",
+  "lumbalgia",
+  "migrana",
+  "jaqueca",
 ];
 
 /** Frases completas que activan la regla. */
@@ -48,6 +60,9 @@ export const FRASES_SALUD = [
   "me recomienda",
   "me conviene",
   "que masaje me",
+  "ejercicios para aliviar",
+  "que hago para aliviar",
+  "como alivio",
 ];
 
 /** Condiciones que SOLO activan la regla si la persona habla de su caso. */
