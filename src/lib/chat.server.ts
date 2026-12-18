@@ -22,9 +22,9 @@ declare const process: { env: Record<string, string | undefined> };
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 // Modelo gratuito principal en OpenRouter y respaldos gratuitos: si el principal está
 // saturado (429) o cae, OpenRouter prueba el siguiente. Ver README, "Conexión con OpenRouter".
-// Los modelos de Google (AI Studio) quedan de último porque su cupo gratuito estaba agotado.
-const MODELO = "meta/muse-ember-1.1:free";
-const RESPALDOS = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"];
+// Los modelos de Google (AI Studio) quedan de último: su cupo gratuito devolvió 429 en las pruebas.
+const MODELO = "nvidia/nemotron-3-ultra-550b-a55b:free";
+const RESPALDOS = ["meta/muse-ember-1.1:free", "google/gemma-4-31b-it:free"];
 
 type Mensaje = { role: "system" | "user"; content: string };
 
