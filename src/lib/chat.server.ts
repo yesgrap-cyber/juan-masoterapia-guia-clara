@@ -1,4 +1,3 @@
-import { streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { BASE_COMO_TEXTO, TITULOS_FUENTE } from "./base-conocimiento";
 
 const INSTRUCCION = `Eres el asistente virtual de Juan Masoterapia (Centro de Bienestar Juan Masoterapia, Medellín, Antioquia). Eres una IA y siempre lo dices si te preguntan quién eres.
@@ -17,20 +16,55 @@ Responde únicamente con un objeto JSON con esta forma exacta:
 BASE DE CONOCIMIENTO
 ${BASE_COMO_TEXTO}`;
 
+// Los secretos del servidor se leen de process.env (en Lovable: Cloud > Secrets).
+declare const process: { env: Record<string, string | undefined> };
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+// Modelo gratuito elegido en OpenRouter. Por qué: ver README, sección "Conexión con OpenRouter".
+const MODELO = "google/gemma-4-31b-it:free";
+
+type Mensaje = { role: "system" | "user"; content: string };
+
+function pedir(llave: string, messages: Mensaje[]): Promise<Response> {
+  return fetch(OPENROUTER_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${llave}`,
+      "Content-Type": "application/json",
+      "X-Title": "Asistente de Juan Masoterapia",
+    },
+    body: JSON.stringify({
+      model: MODELO,
+      temperature: 0,
+      max_tokens: 800,
+      reasoning: { enabled: false },
+      messages,
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+}
+
 /** Recibe solo el texto ya oculto. Devuelve el JSON crudo que escribió el modelo. */
 export async function llamarModelo(textoOculto: string): Promise<string> {
-  const stream = await streamChatCompletion({
-    model: "google/gemini-3.8-flash",
-    temperature: 0,
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: INSTRUCCION },
-      { role: "user", content: textoOculto },
-    ],
-  });
-  let texto = "";
-  for await (const evento of stream) {
-    texto += evento.choices[0]?.delta?.content ?? "";
+  // La llave vive como secreto del servidor: nunca va en el repositorio ni en el navegador.
+  const llave = process.env.OPENROUTER_API_KEY;
+  if (!llave) throw new Error("Falta el secreto OPENROUTER_API_KEY");
+
+  let respuesta = await pedir(llave, [
+    { role: "system", content: INSTRUCCION },
+    { role: "user", content: textoOculto },
+  ]);
+  // Algunos modelos gratuitos no aceptan el rol "system": se reintenta con todo en un solo mensaje.
+  if (respuesta.status === 400) {
+    respuesta = await pedir(llave, [
+      { role: "user", content: `${INSTRUCCION}\n\nPREGUNTA DEL USUARIO:\n${textoOculto}` },
+    ]);
   }
-  return texto;
+  if (!respuesta.ok) throw new Error(`OpenRouter respondió ${respuesta.status}`);
+
+  const datos = (await respuesta.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  // Si algo falla aquí, el pipeline lo captura y responde con el mensaje honesto de error.
+  return datos.choices?.[0]?.message?.content ?? "";
 }
