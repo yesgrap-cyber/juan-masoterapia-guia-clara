@@ -47,7 +47,7 @@ function pedir(llave: string, messages: Mensaje[]): Promise<Response> {
 /** Recibe solo el texto ya oculto. Devuelve el JSON crudo que escribió el modelo. */
 export async function llamarModelo(textoOculto: string): Promise<string> {
   // La llave vive como secreto del servidor: nunca va en el repositorio ni en el navegador.
-  const llave = process.env.OPENROUTER_API_KEY;
+  const llave = (process.env.OPENROUTER_API_KEY ?? "").trim();
   if (!llave) throw new Error("Falta el secreto OPENROUTER_API_KEY");
 
   let respuesta = await pedir(llave, [
@@ -60,7 +60,11 @@ export async function llamarModelo(textoOculto: string): Promise<string> {
       { role: "user", content: `${INSTRUCCION}\n\nPREGUNTA DEL USUARIO:\n${textoOculto}` },
     ]);
   }
-  if (!respuesta.ok) throw new Error(`OpenRouter respondió ${respuesta.status}`);
+  if (!respuesta.ok) {
+    // Queda en los registros del servidor para poder diagnosticar (nunca incluye la llave).
+    console.error("OpenRouter error", respuesta.status, (await respuesta.text()).slice(0, 300));
+    throw new Error(`OpenRouter respondió ${respuesta.status}`);
+  }
 
   const datos = (await respuesta.json()) as {
     choices?: { message?: { content?: string } }[];
