@@ -65,8 +65,9 @@ export async function llamarModelo(textoOculto: string): Promise<string> {
   }
   if (!respuesta.ok) {
     // Queda en los registros del servidor para poder diagnosticar (nunca incluye la llave).
-    console.error("OpenRouter error", respuesta.status, (await respuesta.text()).slice(0, 300));
-    throw new Error(`OpenRouter respondió ${respuesta.status}`);
+    const cuerpo = (await respuesta.text()).slice(0, 300);
+    console.error("OpenRouter error", respuesta.status, cuerpo);
+    throw new Error(`OpenRouter respondió ${respuesta.status}: ${cuerpo}`);
   }
 
   const datos = (await respuesta.json()) as {
